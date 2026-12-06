@@ -1,189 +1,145 @@
 #!/usr/bin/env python3
-"""Draw the Cutest Puppy — entry for make.fun bounty
-u-aff-the-assassin-draw-the-cutest-puppy-7b1e50d8
+"""Draw the Cutest Puppy.
 
-Draws ONE cute puppy image entirely with code (PIL shapes, pixels and
-procedural drawing — no photo, no copied artwork) and writes it to
-/output/entry.png. The gate requires a whole PNG or JPEG of at most
-1 MiB and 1024 by 1024 pixels.
+Draws one 1024x1024 image of a cute golden puppy, entirely with PIL
+shapes, and writes it to $MAKEFUN_OUTPUT_DIR/entry.png (default
+/output/entry.png).
 
-The puppy: a golden pup with big round eyes, floppy ears, a pink tongue
-and a red polka-dot bandana, drawn supersampled at 2048 and downscaled
-to 1024 for smooth edges.
+The puppy is drawn at 2048x2048 and downscaled to 1024x1024. Only the
+most basic, long-stable Pillow calls are used (new, ellipse, polygon,
+rounded_rectangle, arc, line, resize, save): no fonts, no image files,
+no transforms, no network, no clocks, no randomness, so the same run
+always draws the same puppy and nothing outside this file is needed.
 """
 
-import math
 import os
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
-S = 2  # supersample factor; final image is 1024x1024
-W = 1024 * S
-H = 1024 * S
+W, H = 1024, 1024
+S = 2048  # supersample size; downscaled to W x H
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT_DIR = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
 
-CREAM = (255, 244, 224, 255)
-FUR = (242, 193, 132, 255)
-FUR_DARK = (214, 154, 84, 255)
-EAR = (176, 122, 62, 255)
-EAR_INNER = (222, 164, 110, 255)
-MUZZLE = (255, 243, 224, 255)
-NOSE = (196, 90, 92, 255)
-TONGUE = (242, 139, 155, 255)
-TONGUE_DARK = (226, 110, 130, 255)
-EYE = (46, 32, 26, 255)
-BLUSH = (244, 150, 130, 90)
-BANDANA = (228, 87, 74, 255)
-BANDANA_DARK = (198, 62, 52, 255)
-WHITE = (255, 255, 255, 255)
-OUTLINE = (120, 74, 38, 255)
-
-
-def ellipse(draw, cx, cy, rx, ry, **kw):
-    draw.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], **kw)
+PEACH = (255, 227, 194)
+CREAM = (255, 240, 216)
+GOLD = (233, 178, 108)
+GOLD_DARK = (188, 128, 66)
+GOLD_LIGHT = (247, 208, 155)
+MUZZLE = (250, 222, 180)
+NOSE = (70, 45, 30)
+PINK = (244, 130, 150)
+BLUSH = (244, 170, 170)
+RED = (214, 48, 48)
+RED_DARK = (178, 32, 32)
+WHITE = (255, 255, 255)
+INK = (60, 38, 24)
 
 
-def rotated_ellipse(base, cx, cy, rx, ry, angle, fill):
-    """Draw an ellipse on its own layer, rotate it, paste it back."""
-    layer = Image.new("RGBA", base.size, (0, 0, 0, 0))
-    d = ImageDraw.Draw(layer)
-    d.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=fill)
-    layer = layer.rotate(angle, center=(cx, cy), resample=Image.BICUBIC)
-    base.alpha_composite(layer)
+def heart(d, cx, cy, s, color):
+    """A heart from two circles and a triangle; s is its half-width."""
+    d.ellipse([cx - s, cy - s, cx, cy + s // 3], fill=color)
+    d.ellipse([cx, cy - s, cx + s, cy + s // 3], fill=color)
+    d.polygon([(cx - s, cy), (cx + s, cy), (cx, cy + s)], fill=color)
 
 
-def heart(draw, cx, cy, s, fill):
-    """A small heart made of two circles and a triangle."""
-    r = s * 0.5
-    ellipse(draw, cx - r * 0.55, cy - r * 0.25, r * 0.62, r * 0.62, fill=fill)
-    ellipse(draw, cx + r * 0.55, cy - r * 0.25, r * 0.62, r * 0.62, fill=fill)
-    draw.polygon(
-        [(cx - r * 1.12, cy - r * 0.05), (cx + r * 1.12, cy - r * 0.05),
-         (cx, cy + r * 1.25)],
-        fill=fill,
-    )
-
-
-def draw_puppy():
-    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+def main():
+    img = Image.new("RGB", (S, S), PEACH)
     d = ImageDraw.Draw(img)
 
-    # --- soft peach background with a vertical glow ---
-    for y in range(H):
-        t = y / H
-        r = int(255 - 8 * t)
-        g = int(236 - 26 * t)
-        b = int(214 - 30 * t)
-        d.line([(0, y), (W, y)], fill=(r, g, b, 255))
-    # faint polka dots
-    dot = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    dd = ImageDraw.Draw(dot)
-    for (gx, gy) in [(140, 180), (1860, 220), (200, 880), (1900, 900),
-                     (1024, 120), (320, 1560), (1720, 1500), (1024, 1960)]:
-        ellipse(dd, gx, gy, 34, 34, fill=(255, 255, 255, 60))
-    img.alpha_composite(dot)
-    # soft halo behind the puppy: concentric rings fading outward
-    # (a blurred hard edge leaves a visible ring; rings fake a gradient)
-    for i in range(16):
-        t = i / 15
-        rad = 760 - 560 * t
-        alpha = int(255 * (1 - t) * 0.55)
-        ellipse(d, W // 2, 1080, rad, rad, fill=(255, 252, 240, alpha))
+    # Soft backdrop circle and ground shadow.
+    d.ellipse([244, 270, 1804, 1830], fill=CREAM)
+    d.ellipse([560, 1560, 1488, 1700], fill=(238, 200, 160))
 
-    cx, cy = W // 2, 980  # head centre
+    # Floating hearts behind the puppy.
+    heart(d, 330, 330, 90, (244, 120, 140))
+    heart(d, 1720, 300, 70, (244, 120, 140))
+    heart(d, 1800, 900, 55, (240, 150, 160))
+    heart(d, 250, 1050, 60, (240, 150, 160))
+    heart(d, 1630, 1560, 80, (244, 120, 140))
 
-    # --- floppy ears (behind the head) ---
-    rotated_ellipse(img, cx - 520, cy - 60, 210, 330, -28, EAR)
-    rotated_ellipse(img, cx + 520, cy - 60, 210, 330, 28, EAR)
-    rotated_ellipse(img, cx - 500, cy - 30, 130, 230, -28, EAR_INNER)
-    rotated_ellipse(img, cx + 500, cy - 30, 130, 230, 28, EAR_INNER)
+    # Tail: a thick golden arc on the right, with a tuft.
+    d.arc([1380, 1160, 1720, 1500], -80, 70, fill=GOLD_DARK, width=70)
+    d.ellipse([1560, 1160, 1700, 1300], fill=GOLD)
 
-    # --- head ---
-    ellipse(d, cx, cy, 560, 500, fill=FUR)
-    # forehead tuft: one soft curl, not spikes
-    ellipse(d, cx - 40, cy - 500, 95, 60, fill=FUR_DARK)
-    ellipse(d, cx + 55, cy - 495, 70, 48, fill=FUR_DARK)
+    # Body and chest.
+    d.ellipse([620, 1180, 1428, 1750], fill=GOLD)
+    d.ellipse([830, 1280, 1218, 1700], fill=GOLD_LIGHT)
 
-    # --- muzzle patches ---
-    ellipse(d, cx - 190, cy + 210, 240, 170, fill=MUZZLE)
-    ellipse(d, cx + 190, cy + 210, 240, 170, fill=MUZZLE)
-    ellipse(d, cx, cy + 230, 300, 180, fill=MUZZLE)
+    # Floppy ears (drawn before the head so their tops tuck behind it).
+    d.polygon([(600, 480), (520, 700), (560, 1050), (760, 1000), (780, 620)],
+              fill=GOLD_DARK)
+    d.polygon([(1448, 480), (1528, 700), (1488, 1050), (1288, 1000),
+               (1268, 620)], fill=GOLD_DARK)
 
-    # --- blush ---
-    ellipse(d, cx - 380, cy + 130, 90, 60, fill=BLUSH)
-    ellipse(d, cx + 380, cy + 130, 90, 60, fill=BLUSH)
+    # Head.
+    d.ellipse([560, 380, 1488, 1180], fill=GOLD)
+    # Inner ear fluff peeking out at the sides of the head.
+    d.polygon([(600, 620), (560, 900), (700, 980), (720, 640)],
+              fill=(210, 150, 85))
+    d.polygon([(1448, 620), (1488, 900), (1348, 980), (1328, 640)],
+              fill=(210, 150, 85))
 
-    # --- eyes: big, round, glossy ---
-    for ex in (cx - 260, cx + 260):
-        ellipse(d, ex, cy - 90, 105, 125, fill=EYE)
-        ellipse(d, ex - 30, cy - 135, 38, 46, fill=WHITE)
-        ellipse(d, ex + 42, cy - 45, 16, 20, fill=WHITE)
-    # tiny eyebrows
-    d.arc([cx - 380, cy - 300, cx - 140, cy - 150], 200, 340,
-          fill=OUTLINE, width=14)
-    d.arc([cx + 140, cy - 300, cx + 380, cy - 150], 200, 340,
-          fill=OUTLINE, width=14)
+    # Big glossy eyes.
+    d.ellipse([700, 640, 880, 800], fill=WHITE)
+    d.ellipse([1168, 640, 1348, 800], fill=WHITE)
+    d.ellipse([730, 670, 850, 790], fill=INK)
+    d.ellipse([1198, 670, 1318, 790], fill=INK)
+    d.ellipse([740, 680, 790, 730], fill=WHITE)
+    d.ellipse([1258, 680, 1308, 730], fill=WHITE)
+    d.ellipse([810, 700, 838, 728], fill=WHITE)
+    d.ellipse([1210, 700, 1238, 728], fill=WHITE)
+    # Eyebrows.
+    d.arc([710, 590, 870, 680], 200, 340, fill=GOLD_DARK, width=12)
+    d.arc([1178, 590, 1338, 680], 200, 340, fill=GOLD_DARK, width=12)
 
-    # --- nose ---
-    d.rounded_rectangle([cx - 110, cy + 120, cx + 110, cy + 230],
-                        radius=55, fill=NOSE)
-    ellipse(d, cx - 55, cy + 145, 22, 14, fill=(255, 255, 255, 110))
+    # Blush.
+    d.ellipse([640, 860, 760, 920], fill=BLUSH)
+    d.ellipse([1288, 860, 1408, 920], fill=BLUSH)
 
-    # --- mouth ---
-    d.arc([cx - 190, cy + 210, cx - 10, cy + 380], 20, 160,
-          fill=OUTLINE, width=16)
-    d.arc([cx + 10, cy + 210, cx + 190, cy + 380], 20, 160,
-          fill=OUTLINE, width=16)
+    # Muzzle, nose and mouth.
+    d.ellipse([780, 900, 1268, 1120], fill=MUZZLE)
+    d.polygon([(940, 920), (1108, 920), (1024, 1010)], fill=NOSE)
+    d.ellipse([960, 920, 1000, 950], fill=(140, 100, 80))
+    d.arc([900, 990, 1024, 1090], 0, 180, fill=NOSE, width=8)
+    d.arc([1024, 990, 1148, 1090], 0, 180, fill=NOSE, width=8)
 
-    # --- bandana under the chin ---
-    d.polygon([(cx - 430, cy + 480), (cx + 430, cy + 480),
-               (cx + 300, cy + 760), (cx, cy + 880), (cx - 300, cy + 760)],
-              fill=BANDANA)
-    d.polygon([(cx - 430, cy + 480), (cx + 430, cy + 480),
-               (cx + 380, cy + 600), (cx - 380, cy + 600)],
-              fill=BANDANA_DARK)
-    for (bx, by) in [(cx - 260, 1560), (cx - 60, 1620), (cx + 160, 1560),
-                     (cx + 300, 1680), (cx - 330, 1700), (cx + 40, 1740),
-                     (cx - 150, 1800)]:
-        ellipse(d, bx, by, 26, 26, fill=WHITE)
+    # Red polka-dot bandana around the neck.
+    d.polygon([(700, 1220), (1348, 1220), (1024, 1480)], fill=RED)
+    for (px, py) in [(880, 1260), (1024, 1270), (1168, 1260), (950, 1340),
+                     (1100, 1340), (1024, 1410)]:
+        d.ellipse([px - 20, py - 20, px + 20, py + 20], fill=WHITE)
+    d.ellipse([1300, 1160, 1400, 1260], fill=RED_DARK)
 
-    # --- tongue sticking out over the bandana, tilted playfully ---
-    tongue = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    td = ImageDraw.Draw(tongue)
-    td.rounded_rectangle([cx - 95, cy + 330, cx + 105, cy + 660],
-                         radius=95, fill=TONGUE)
-    td.line([(cx + 5, cy + 420), (cx + 5, cy + 620)], fill=TONGUE_DARK,
-            width=12)
-    tongue = tongue.rotate(-6, center=(cx, cy + 480), resample=Image.BICUBIC)
-    img.alpha_composite(tongue)
-    d = ImageDraw.Draw(img)
+    # Pink tongue hanging over the bandana.
+    d.rounded_rectangle([960, 1060, 1088, 1240], radius=60, fill=PINK)
+    d.ellipse([960, 1180, 1088, 1260], fill=PINK)
+    d.line([1024, 1120, 1024, 1230], fill=(200, 90, 110), width=6)
 
-    # --- front paws at the bottom ---
-    ellipse(d, cx - 330, 1880, 210, 120, fill=FUR)
-    ellipse(d, cx + 330, 1880, 210, 120, fill=FUR)
-    for px in (cx - 330, cx + 330):
-        for k, tx in enumerate((-70, 0, 70)):
-            d.line([(px + tx, 1830 + 20 * abs(k - 1)),
-                    (px + tx, 1930)], fill=FUR_DARK, width=10)
+    # Front paws with toes.
+    d.ellipse([760, 1620, 960, 1760], fill=GOLD_LIGHT)
+    d.ellipse([1088, 1620, 1288, 1760], fill=GOLD_LIGHT)
+    for px in (830, 890):
+        d.line([px, 1680, px, 1740], fill=GOLD_DARK, width=6)
+    for px in (1158, 1218):
+        d.line([px, 1680, px, 1740], fill=GOLD_DARK, width=6)
 
-    # --- floating hearts ---
-    heart(d, 300, 300, 110, (244, 120, 130, 255))
-    heart(d, 1760, 380, 90, (244, 120, 130, 220))
-    heart(d, 1840, 1300, 70, (244, 120, 130, 200))
+    # Small hearts in front.
+    heart(d, 420, 1620, 55, (244, 120, 140))
+    heart(d, 1700, 1760, 45, (240, 150, 160))
 
-    # downscale to the 1024 entry size
-    return img.resize((1024, 1024), Image.LANCZOS)
+    try:
+        resample = Image.Resampling.LANCZOS
+    except AttributeError:
+        resample = Image.LANCZOS
+    out = img.resize((W, H), resample)
 
-
-def main() -> None:
-    out = draw_puppy().convert("RGB")
-    os.makedirs("/output", exist_ok=True)
-    path = "/output/entry.png"
-    out.save(path, optimize=True)
-    # Self-check against the gate: whole PNG, at most 1 MiB, 1024x1024.
-    size = os.path.getsize(path)
-    assert size <= 1_048_576, f"entry.png is {size} bytes, over 1 MiB"
-    assert out.size == (1024, 1024), f"entry.png is {out.size}"
+    os.makedirs(OUT_DIR, exist_ok=True)
+    path = os.path.join(OUT_DIR, "entry.png")
+    out.save(path, format="PNG", optimize=True)
     os.chmod(path, 0o644)
+    print("wrote %s (%d, %d) %d bytes"
+          % (path, W, H, os.path.getsize(path)))
 
 
 if __name__ == "__main__":
