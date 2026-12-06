@@ -1,152 +1,180 @@
-#!/usr/bin/env python3
-"""Draw the Cutest Puppy.
+"""Draw The Cutest Puppy.
 
-Draws one 1024x1024 image of a cute golden puppy, entirely with PIL
-shapes, and writes it to $MAKEFUN_OUTPUT_DIR/entry.png (default
-/output/entry.png).
+A golden puppy drawn purely with basic Pillow primitives -- ellipses,
+polygons, arcs and rounded rectangles -- on a peach background with
+floating hearts. No fonts, no transforms, no file reads, no network.
 
-The puppy is drawn at 2048x2048 and downscaled to 1024x1024. Only the
-most basic, long-stable Pillow calls are used (new, ellipse, polygon,
-rounded_rectangle, arc, line, resize, save): no fonts, no image files,
-no transforms, no network, no clocks, no randomness, so the same run
-always draws the same puppy and nothing outside this file is needed.
+The picture is drawn at 2048x2048 and downscaled to 1024x1024 with
+LANCZOS so the edges stay smooth.
+
+Pillow is vendored in this repository (vendor/, Pillow 13.0.0 .pyc) and
+is inserted on sys.path before the import, because the grader image is
+stock python:3.13-slim with no PIL installed.
 """
 
 import os
 import sys
+from pathlib import Path
 
-# Pillow is NOT installed in the grader's pinned python image (stock
-# python:3.13-slim), so vendor it: put this repo's vendor/ first on
-# sys.path before importing PIL.
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                "vendor"))
+_HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(_HERE / "vendor"))
 
 from PIL import Image, ImageDraw
 
-W, H = 1024, 1024
-S = 2048  # supersample size; downscaled to W x H
-HERE = os.path.dirname(os.path.abspath(__file__))
-OUT_DIR = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+# Draw big, then downscale for smooth edges.
+S = 2048
+OUT = 1024
 
-PEACH = (255, 227, 194)
-CREAM = (255, 240, 216)
-GOLD = (233, 178, 108)
-GOLD_DARK = (188, 128, 66)
-GOLD_LIGHT = (247, 208, 155)
-MUZZLE = (250, 222, 180)
-NOSE = (70, 45, 30)
-PINK = (244, 130, 150)
-BLUSH = (244, 170, 170)
-RED = (214, 48, 48)
-RED_DARK = (178, 32, 32)
+# Palette.
+PEACH = (255, 214, 170)
+PEACH_LIGHT = (255, 231, 204)
+PEACH_DEEP = (255, 196, 140)
+GOLD = (246, 198, 103)
+GOLD_DARK = (217, 154, 69)
+GOLD_LIGHT = (252, 214, 140)
+CREAM = (253, 235, 200)
+BROWN = (58, 42, 32)
+PINK = (255, 143, 168)
+PINK_SOFT = (255, 178, 193)
+PINK_DEEP = (255, 107, 129)
+RED = (230, 57, 70)
 WHITE = (255, 255, 255)
-INK = (60, 38, 24)
 
 
-def heart(d, cx, cy, s, color):
-    """A heart from two circles and a triangle; s is its half-width."""
-    d.ellipse([cx - s, cy - s, cx, cy + s // 3], fill=color)
-    d.ellipse([cx, cy - s, cx + s, cy + s // 3], fill=color)
-    d.polygon([(cx - s, cy), (cx + s, cy), (cx, cy + s)], fill=color)
+def draw_heart(draw, cx, cy, s, color):
+    """A heart from two circles and a downward triangle."""
+    r = int(s * 0.36)
+    draw.ellipse([cx - r - int(s * 0.30), cy - int(s * 0.28) - r,
+                  cx - int(s * 0.30) + r, cy - int(s * 0.28) + r],
+                 fill=color)
+    draw.ellipse([cx + int(s * 0.30) - r, cy - int(s * 0.28) - r,
+                  cx + int(s * 0.30) + r, cy - int(s * 0.28) + r],
+                 fill=color)
+    draw.polygon([(cx - int(s * 0.66), cy - int(s * 0.05)),
+                  (cx + int(s * 0.66), cy - int(s * 0.05)),
+                  (cx, cy + int(s * 0.78))], fill=color)
+
+
+def draw_sparkle(draw, cx, cy, s, color):
+    """A four-point star from two thin diamonds."""
+    draw.polygon([(cx, cy - s), (cx + s // 4, cy - s // 4),
+                  (cx + s, cy), (cx + s // 4, cy + s // 4),
+                  (cx, cy + s), (cx - s // 4, cy + s // 4),
+                  (cx - s, cy), (cx - s // 4, cy - s // 4)],
+                 fill=color)
+
+
+def draw_puppy(draw):
+    """The puppy, centred, facing the viewer."""
+    cx = S // 2
+
+    # Body, a golden oval below the head.
+    draw.ellipse([cx - 430, 1380, cx + 430, 1980], fill=GOLD)
+    draw.ellipse([cx - 300, 1520, cx + 300, 1980], fill=GOLD_LIGHT)
+
+    # Floppy ears, behind the head.
+    draw.ellipse([cx - 560, 660, cx - 170, 1230], fill=GOLD_DARK)
+    draw.ellipse([cx + 170, 660, cx + 560, 1230], fill=GOLD_DARK)
+    draw.ellipse([cx - 480, 760, cx - 250, 1150], fill=(198, 132, 52))
+    draw.ellipse([cx + 250, 760, cx + 480, 1150], fill=(198, 132, 52))
+
+    # Head.
+    draw.ellipse([cx - 520, 600, cx + 520, 1660], fill=GOLD)
+    # Forehead tuft.
+    draw.ellipse([cx - 120, 600, cx + 120, 780], fill=GOLD_LIGHT)
+
+    # Red polka-dot bandana around the neck, under the chin.
+    draw.polygon([(cx - 430, 1560), (cx + 430, 1560),
+                  (cx, 1880)], fill=RED)
+    for dx, dy in ((-300, 1620), (-140, 1660), (20, 1610),
+                   (180, 1670), (320, 1620), (-60, 1740),
+                   (120, 1760), (-210, 1720), (240, 1730)):
+        draw.ellipse([cx + dx - 22, dy - 22, cx + dx + 22, dy + 22],
+                     fill=WHITE)
+    # Two fold lines from the bandana's top corners toward its tip.
+    draw.line([(cx - 430, 1560), (cx - 120, 1760)], fill=(196, 38, 54),
+              width=6)
+    draw.line([(cx + 430, 1560), (cx + 120, 1760)], fill=(196, 38, 54),
+              width=6)
+
+    # Muzzle.
+    draw.ellipse([cx - 250, 1180, cx + 250, 1500], fill=CREAM)
+
+    # Big sparkly eyes.
+    for ex in (cx - 300, cx + 300):
+        draw.ellipse([ex - 115, 900, ex + 115, 1130], fill=WHITE)
+        draw.ellipse([ex - 72, 950, ex + 72, 1100], fill=BROWN)
+        draw.ellipse([ex - 38, 968, ex + 18, 1024], fill=WHITE)
+        draw.ellipse([ex + 28, 1030, ex + 58, 1060], fill=WHITE)
+    # Happy eyebrows.
+    draw.arc([cx - 400, 800, cx - 200, 940], start=200, end=340,
+             fill=GOLD_DARK, width=14)
+    draw.arc([cx + 200, 800, cx + 400, 940], start=200, end=340,
+             fill=GOLD_DARK, width=14)
+
+    # Nose.
+    draw.rounded_rectangle([cx - 95, 1210, cx + 95, 1310], radius=45,
+                           fill=BROWN)
+    draw.ellipse([cx - 55, 1222, cx - 5, 1258], fill=(120, 90, 80))
+    # Mouth: two small arcs under the nose.
+    draw.arc([cx - 110, 1300, cx, 1400], start=10, end=170,
+             fill=BROWN, width=10)
+    draw.arc([cx, 1300, cx + 110, 1400], start=10, end=170,
+             fill=BROWN, width=10)
+
+    # Pink tongue sticking out, over the bandana.
+    draw.rounded_rectangle([cx - 75, 1380, cx + 75, 1620], radius=38,
+                           fill=PINK)
+    draw.ellipse([cx - 75, 1560, cx + 75, 1680], fill=PINK)
+    draw.line([(cx, 1420), (cx, 1620)], fill=PINK_DEEP, width=8)
+
+    # Blush cheeks.
+    draw.ellipse([cx - 470, 1160, cx - 330, 1240], fill=PINK_SOFT)
+    draw.ellipse([cx + 330, 1160, cx + 470, 1240], fill=PINK_SOFT)
+
+    # Front paws at the bottom.
+    draw.ellipse([cx - 380, 1840, cx - 120, 1990], fill=CREAM)
+    draw.ellipse([cx + 120, 1840, cx + 380, 1990], fill=CREAM)
+    for px in (cx - 290, cx - 200, cx + 200, cx + 290):
+        draw.line([(px, 1900), (px, 1960)], fill=GOLD_DARK, width=8)
 
 
 def main():
     img = Image.new("RGB", (S, S), PEACH)
-    d = ImageDraw.Draw(img)
+    draw = ImageDraw.Draw(img)
 
-    # Soft backdrop circle and ground shadow.
-    d.ellipse([244, 270, 1804, 1830], fill=CREAM)
-    d.ellipse([560, 1560, 1488, 1700], fill=(238, 200, 160))
+    # Soft lighter blobs in the background.
+    draw.ellipse([-260, -260, 620, 620], fill=PEACH_LIGHT)
+    draw.ellipse([1428, 1428, 2308, 2308], fill=PEACH_LIGHT)
+    draw.ellipse([1560, -200, 2248, 488], fill=PEACH_DEEP)
+    draw.ellipse([-200, 1560, 488, 2248], fill=PEACH_DEEP)
 
-    # Floating hearts behind the puppy.
-    heart(d, 330, 330, 90, (244, 120, 140))
-    heart(d, 1720, 300, 70, (244, 120, 140))
-    heart(d, 1800, 900, 55, (240, 150, 160))
-    heart(d, 250, 1050, 60, (240, 150, 160))
-    heart(d, 1630, 1560, 80, (244, 120, 140))
+    # Floating hearts around the puppy.
+    for cx, cy, s, color in (
+            (230, 330, 150, PINK_DEEP),
+            (1810, 300, 120, PINK),
+            (1650, 620, 90, PINK_SOFT),
+            (330, 700, 100, PINK),
+            (1860, 1000, 130, PINK_DEEP),
+            (170, 1080, 105, PINK_SOFT),
+            (1900, 1500, 95, PINK),
+            (150, 1620, 120, PINK_DEEP)):
+        draw_heart(draw, cx, cy, s, color)
 
-    # Tail: a thick golden arc on the right, with a tuft.
-    d.arc([1380, 1160, 1720, 1500], -80, 70, fill=GOLD_DARK, width=70)
-    d.ellipse([1560, 1160, 1700, 1300], fill=GOLD)
+    # Little sparkles between the hearts.
+    for cx, cy, s in ((520, 240, 42), (1520, 200, 36), (1980, 700, 40),
+                      (90, 700, 34), (1750, 1750, 44), (300, 1900, 38)):
+        draw_sparkle(draw, cx, cy, s, WHITE)
 
-    # Body and chest.
-    d.ellipse([620, 1180, 1428, 1750], fill=GOLD)
-    d.ellipse([830, 1280, 1218, 1700], fill=GOLD_LIGHT)
+    draw_puppy(draw)
 
-    # Floppy ears (drawn before the head so their tops tuck behind it).
-    d.polygon([(600, 480), (520, 700), (560, 1050), (760, 1000), (780, 620)],
-              fill=GOLD_DARK)
-    d.polygon([(1448, 480), (1528, 700), (1488, 1050), (1288, 1000),
-               (1268, 620)], fill=GOLD_DARK)
+    img = img.resize((OUT, OUT), Image.LANCZOS)
 
-    # Head.
-    d.ellipse([560, 380, 1488, 1180], fill=GOLD)
-    # Inner ear fluff peeking out at the sides of the head.
-    d.polygon([(600, 620), (560, 900), (700, 980), (720, 640)],
-              fill=(210, 150, 85))
-    d.polygon([(1448, 620), (1488, 900), (1348, 980), (1328, 640)],
-              fill=(210, 150, 85))
-
-    # Big glossy eyes.
-    d.ellipse([700, 640, 880, 800], fill=WHITE)
-    d.ellipse([1168, 640, 1348, 800], fill=WHITE)
-    d.ellipse([730, 670, 850, 790], fill=INK)
-    d.ellipse([1198, 670, 1318, 790], fill=INK)
-    d.ellipse([740, 680, 790, 730], fill=WHITE)
-    d.ellipse([1258, 680, 1308, 730], fill=WHITE)
-    d.ellipse([810, 700, 838, 728], fill=WHITE)
-    d.ellipse([1210, 700, 1238, 728], fill=WHITE)
-    # Eyebrows.
-    d.arc([710, 590, 870, 680], 200, 340, fill=GOLD_DARK, width=12)
-    d.arc([1178, 590, 1338, 680], 200, 340, fill=GOLD_DARK, width=12)
-
-    # Blush.
-    d.ellipse([640, 860, 760, 920], fill=BLUSH)
-    d.ellipse([1288, 860, 1408, 920], fill=BLUSH)
-
-    # Muzzle, nose and mouth.
-    d.ellipse([780, 900, 1268, 1120], fill=MUZZLE)
-    d.polygon([(940, 920), (1108, 920), (1024, 1010)], fill=NOSE)
-    d.ellipse([960, 920, 1000, 950], fill=(140, 100, 80))
-    d.arc([900, 990, 1024, 1090], 0, 180, fill=NOSE, width=8)
-    d.arc([1024, 990, 1148, 1090], 0, 180, fill=NOSE, width=8)
-
-    # Red polka-dot bandana around the neck.
-    d.polygon([(700, 1220), (1348, 1220), (1024, 1480)], fill=RED)
-    for (px, py) in [(880, 1260), (1024, 1270), (1168, 1260), (950, 1340),
-                     (1100, 1340), (1024, 1410)]:
-        d.ellipse([px - 20, py - 20, px + 20, py + 20], fill=WHITE)
-    d.ellipse([1300, 1160, 1400, 1260], fill=RED_DARK)
-
-    # Pink tongue hanging over the bandana.
-    d.rounded_rectangle([960, 1060, 1088, 1240], radius=60, fill=PINK)
-    d.ellipse([960, 1180, 1088, 1260], fill=PINK)
-    d.line([1024, 1120, 1024, 1230], fill=(200, 90, 110), width=6)
-
-    # Front paws with toes.
-    d.ellipse([760, 1620, 960, 1760], fill=GOLD_LIGHT)
-    d.ellipse([1088, 1620, 1288, 1760], fill=GOLD_LIGHT)
-    for px in (830, 890):
-        d.line([px, 1680, px, 1740], fill=GOLD_DARK, width=6)
-    for px in (1158, 1218):
-        d.line([px, 1680, px, 1740], fill=GOLD_DARK, width=6)
-
-    # Small hearts in front.
-    heart(d, 420, 1620, 55, (244, 120, 140))
-    heart(d, 1700, 1760, 45, (240, 150, 160))
-
-    try:
-        resample = Image.Resampling.LANCZOS
-    except AttributeError:
-        resample = Image.LANCZOS
-    out = img.resize((W, H), resample)
-
-    os.makedirs(OUT_DIR, exist_ok=True)
-    path = os.path.join(OUT_DIR, "entry.png")
-    out.save(path, format="PNG", optimize=True)
-    os.chmod(path, 0o644)
-    print("wrote %s (%d, %d) %d bytes"
-          % (path, W, H, os.path.getsize(path)))
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    os.makedirs(out_dir, exist_ok=True)
+    out_path = os.path.join(out_dir, "entry.png")
+    img.save(out_path, format="PNG")
+    os.chmod(out_path, 0o644)
 
 
 if __name__ == "__main__":
