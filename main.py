@@ -13,6 +13,13 @@ always draws the same puppy and nothing outside this file is needed.
 """
 
 import os
+import sys
+
+# Pillow is NOT installed in the grader's pinned python image (stock
+# python:3.13-slim), so vendor it: put this repo's vendor/ first on
+# sys.path before importing PIL.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                "vendor"))
 
 from PIL import Image, ImageDraw
 
